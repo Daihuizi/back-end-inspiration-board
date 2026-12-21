@@ -1,30 +1,23 @@
 from flask import Blueprint, jsonify, request
-from app.db import db
 from app.models.board import Board
+from app.utilities.model_utilities import (
+    validate_model,
+    create_model,
+    get_models
+)
 
 
 board_bp = Blueprint("boards", __name__, url_prefix="/boards")
 
+
 @board_bp.get("")
 def get_all_boards():
-    boards = db.session.scalars(db.select(Board)).all()
-
-    response = []
-
-    for board in boards:
-        response.append(board.to_dict())
-
-    return jsonify(response), 200
+    return jsonify(get_models(Board)), 200
 
 
-@board_bp.get("/<int:board_id>")
+@board_bp.get("/<board_id>")
 def get_one_board(board_id):
-    board = db.session.get(Board, board_id)
-
-    if board is None:
-        return jsonify({
-            "message": f"Board {board_id} not found"
-        }), 404
+    board = validate_model(Board, board_id)
 
     return jsonify(board.to_dict()), 200
 
@@ -45,9 +38,9 @@ def create_board():
     if not isinstance(owner, str) or not owner.strip():
         return jsonify({"message": "Owner is required"}), 400
 
-    new_board = Board(title=title.strip(), owner=owner.strip())
-
-    db.session.add(new_board)
-    db.session.commit()
+    new_board = create_model(Board, {
+        "title": title.strip(),
+        "owner": owner.strip()
+    })
 
     return jsonify(new_board.to_dict()), 201

@@ -171,3 +171,18 @@ def test_create_board_invalid_json(client):
     assert response.get_json() == {
         "message": "Invalid request body"
     }
+
+
+def test_get_board_invalid_id(client):
+    # Arrange
+    board_id = "abc"
+
+    # Act
+    response = client.get(f"/boards/{board_id}")
+
+    # Assert
+    assert response.status_code == 400
+    assert response.is_json
+    assert response.get_json() == {
+        "message": "Board abc invalid"
+    }

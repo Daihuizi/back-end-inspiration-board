@@ -12,3 +12,10 @@ class Board(db.Model):
             "title": self.title,
             "owner": self.owner
         }
+
+    @classmethod
+    def from_dict(cls, model_data):
+        return cls(
+            title=model_data["title"],
+            owner=model_data["owner"]
+        )
