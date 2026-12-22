@@ -1,6 +1,11 @@
 from flask import Flask
 from flask_cors import CORS
 import os
+from app.db import db, migrate
+from app.models.board import Board
+from app.models.card import Card
+from app.routes.board_routes import board_bp
+from app.routes.card_routes import card_bp
 # Import models, blueprints, and anything else needed to set up the app or database
 
 
@@ -14,8 +19,13 @@ def create_app(config=None):
         app.config.update(config)
 
     # Initialize app with SQLAlchemy db and Migrate
-
+    db.init_app(app)
+    migrate.init_app(app, db)
     # Register Blueprints 
+    app.register_blueprint(board_bp)
+    app.register_blueprint(card_bp)
+
+
 
     CORS(app)
     return app
