@@ -2,9 +2,8 @@ from flask import Blueprint, request, Response
 from app.db import db
 from app.models.board import Board
 from app.models.card import Card
-from app.utilities.model_utilities import (
-    validate_model, create_model, get_models, delete_model
-)
+from app.utilities.model_utilities import validate_model, create_model, get_models, delete_model
+from app.utilities.s3_utilities import upload_image, delete_image
 
 card_bp = Blueprint("cards", __name__)
 
@@ -36,5 +35,16 @@ def like_card(card_id):
 
 @card_bp.delete("/cards/<card_id>")
 def delete_card(card_id):
+    card = validate_model(Card, card_id)
+    image_url = card.image_url
     delete_model(Card, card_id)
+    delete_image(image_url)
     return Response(status=204, mimetype="application/json")
+
+@card_bp.post("/cards/<card_id>/image")
+def upload_card_image(card_id):
+    card = validate_model(Card, card_id)
+    file = request.files.get("image")
+    card.image_url = upload_image(file, card.card_id)
+    db.session.commit()
+    return card.to_dict()

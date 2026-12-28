@@ -1,3 +1,4 @@
+import io
 from app.db import db
 from app.models.board import Board
 from app.models.card import Card
@@ -225,6 +226,31 @@ def test_delete_card(client):
     assert db.session.get(Card, card_id) is None
 
 
+def test_delete_card_deletes_image(client, fake_s3):
+    # Arrange
+    board = Board(title="Travel", owner="Daisy")
+    db.session.add(board)
+    db.session.commit()
+
+    card = Card(message="Pack light", board_id=board.board_id)
+    db.session.add(card)
+    db.session.commit()
+    card_id = card.card_id
+
+    request_body = {
+        "image": (io.BytesIO(b"fake image"), "photo.png")
+    }
+    client.post(f"/cards/{card_id}/image", data=request_body)
+
+    # Act
+    response = client.delete(f"/cards/{card_id}")
+
+    # Assert
+    assert response.status_code == 204
+    assert db.session.get(Card, card_id) is None
+    assert fake_s3.files == {}
+
+
 def test_delete_card_not_found(client):
     # Act
     response = client.delete("/cards/999")
@@ -234,3 +260,115 @@ def test_delete_card_not_found(client):
     assert response.get_json() == {
         "message": "Card 999 not found"
     }
+
+
+# ---------- POST /cards/<card_id>/image ----------
+
+def test_upload_image(client, fake_s3):
+    # Arrange
+    board = Board(title="Travel", owner="Daisy")
+    db.session.add(board)
+    db.session.commit()
+
+    card = Card(message="Pack light", board_id=board.board_id)
+    db.session.add(card)
+    db.session.commit()
+
+    request_body = {
+        "image": (io.BytesIO(b"fake image"), "photo.png")
+    }
+
+    # Act
+    response = client.post(f"/cards/{card.card_id}/image", data=request_body)
+
+    # Assert
+    assert response.status_code == 200
+    assert f"cards/{card.card_id}/" in response.get_json()["image_url"]
+    assert list(fake_s3.files.values()) == [b"fake image"]
+
+
+def test_upload_image_missing_file(client, fake_s3):
+    # Arrange
+    board = Board(title="Travel", owner="Daisy")
+    db.session.add(board)
+    db.session.commit()
+
+    card = Card(message="Pack light", board_id=board.board_id)
+    db.session.add(card)
+    db.session.commit()
+
+    # Act
+    response = client.post(f"/cards/{card.card_id}/image")
+
+    # Assert
+    assert response.status_code == 400
+    assert response.get_json() == {
+        "message": "image is required"
+    }
+    assert fake_s3.files == {}
+
+
+def test_upload_image_wrong_type(client, fake_s3):
+    # Arrange
+    board = Board(title="Travel", owner="Daisy")
+    db.session.add(board)
+    db.session.commit()
+
+    card = Card(message="Pack light", board_id=board.board_id)
+    db.session.add(card)
+    db.session.commit()
+
+    request_body = {
+        "image": (io.BytesIO(b"fake image"), "notes.txt")
+    }
+
+    # Act
+    response = client.post(f"/cards/{card.card_id}/image", data=request_body)
+
+    # Assert
+    assert response.status_code == 400
+    assert response.get_json() == {
+        "message": "image must be a JPG, PNG or WebP"
+    }
+    assert fake_s3.files == {}
+
+
+def test_upload_image_card_not_found(client, fake_s3):
+    # Arrange
+    request_body = {
+        "image": (io.BytesIO(b"fake image"), "photo.png")
+    }
+
+    # Act
+    response = client.post("/cards/999/image", data=request_body)
+
+    # Assert
+    assert response.status_code == 404
+    assert response.get_json() == {
+        "message": "Card 999 not found"
+    }
+    assert fake_s3.files == {}
+
+def test_upload_image_too_large(client, fake_s3):
+    # Arrange
+    board = Board(title="Travel", owner="Daisy")
+    db.session.add(board)
+    db.session.commit()
+
+    card = Card(message="Pack light", board_id=board.board_id)
+    db.session.add(card)
+    db.session.commit()
+
+    request_body = {
+        "image": (io.BytesIO(b"x" * 6 * 1024 * 1024), "photo.png")
+    }
+
+    # Act
+    response = client.post(f"/cards/{card.card_id}/image", data=request_body)
+
+    # Assert
+    assert response.status_code == 413
+    assert response.get_json() == {
+        "message": "image must be 5 MB or smaller"
+    }
+    assert fake_s3.files == {}
