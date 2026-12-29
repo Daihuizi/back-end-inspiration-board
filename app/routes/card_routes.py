@@ -41,10 +41,12 @@ def delete_card(card_id):
     delete_image(image_url)
     return Response(status=204, mimetype="application/json")
 
-@card_bp.post("/cards/<card_id>/image")
+@card_bp.put("/cards/<card_id>/image")
 def upload_card_image(card_id):
     card = validate_model(Card, card_id)
     file = request.files.get("image")
+    old_image_url = card.image_url
     card.image_url = upload_image(file, card.card_id)
     db.session.commit()
+    delete_image(old_image_url)
     return card.to_dict()
