@@ -1,7 +1,6 @@
 from flask import Flask
 from flask_cors import CORS
-import os
-from app.db import db, migrate
+from app.db import db, migrate, get_database_uri
 from app.models.board import Board
 from app.models.card import Card
 from app.routes.board_routes import board_bp
@@ -13,7 +12,7 @@ def create_app(config=None):
     app = Flask(__name__)
 
     app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-    app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get('SQLALCHEMY_DATABASE_URI')
+    app.config['SQLALCHEMY_DATABASE_URI'] = get_database_uri()
     app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024 
 
     if config:
