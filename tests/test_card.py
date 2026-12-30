@@ -21,5 +21,6 @@ def test_card_to_dict(app):
         "card_id": card.card_id,
         "message": "Pack light",
         "likes_count": 0,
-        "board_id": board.board_id
+        "board_id": board.board_id,
+        "image_url": None
     }

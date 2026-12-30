@@ -14,6 +14,7 @@ def create_app(config=None):
 
     app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
     app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get('SQLALCHEMY_DATABASE_URI')
+    app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024 
 
     if config:
         app.config.update(config)
@@ -26,6 +27,9 @@ def create_app(config=None):
     app.register_blueprint(card_bp)
 
 
-
+    @app.errorhandler(413)
+    def file_too_large(error):
+        return {"message": "image must be 5 MB or smaller"}, 413
+    
     CORS(app)
     return app
